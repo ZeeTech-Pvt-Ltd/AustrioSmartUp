@@ -52,14 +52,35 @@ const REFERRER_SUFFIXES = [
   { hosts: ['ai-trading-platform.com', 'www.ai-trading-platform.com'], suffix: '-ATP' },
 ]
 
+const SESSION_SUFFIX_KEY = 'offer-suffix'
+
 const referrerSuffix = () => {
   let host = ''
   try {
     host = new URL(document.referrer).host.toLowerCase()
   } catch {
+    host = ''
+  }
+  const fromReferrer = host
+    ? REFERRER_SUFFIXES.find((r) => r.hosts.includes(host))?.suffix
+    : undefined
+
+  // Remember the partner code for the whole tab session, so every
+  // keyword page and form in the visit keeps the attribution even if a
+  // later navigation drops the referrer.
+  if (fromReferrer) {
+    try {
+      sessionStorage.setItem(SESSION_SUFFIX_KEY, fromReferrer)
+    } catch {
+      // storage unavailable - the suffix still applies for this render
+    }
+    return fromReferrer
+  }
+  try {
+    return sessionStorage.getItem(SESSION_SUFFIX_KEY) || '-LP'
+  } catch {
     return '-LP'
   }
-  return REFERRER_SUFFIXES.find((r) => r.hosts.includes(host))?.suffix ?? '-LP'
 }
 
 export default function App() {
