@@ -46,36 +46,53 @@ const displayName = (f) =>
 
 // Offer-name suffix from the referring site: each traffic source tags
 // leads with its own code so the pipeline can attribute them per partner.
-// Falls back to -LP for direct and unknown referrals.
+// Falls back to -LP for direct and unknown referrals. localhost entries
+// let a local copy of the partner site be tested end-to-end.
 const REFERRER_SUFFIXES = [
-  { hosts: ['traderai.ai', 'www.traderai.ai'], suffix: '-TAI' },
+  { hosts: ['traderai.ai', 'www.traderai.ai', 'localhost', '127.0.0.1'], suffix: '-TAI' },
   { hosts: ['ai-trading-platform.com', 'www.ai-trading-platform.com'], suffix: '-ATP' },
 ]
 
 const SESSION_SUFFIX_KEY = 'offer-suffix'
 
-const referrerSuffix = () => {
-  let host = ''
+const persistSuffix = (suffix) => {
   try {
-    host = new URL(document.referrer).host.toLowerCase()
+    sessionStorage.setItem(SESSION_SUFFIX_KEY, suffix)
   } catch {
-    host = ''
+    // storage unavailable - the suffix still applies for this render
   }
-  const fromReferrer = host
-    ? REFERRER_SUFFIXES.find((r) => r.hosts.includes(host))?.suffix
-    : undefined
+}
 
-  // Remember the partner code for the whole tab session, so every
-  // keyword page and form in the visit keeps the attribution even if a
-  // later navigation drops the referrer.
-  if (fromReferrer) {
-    try {
-      sessionStorage.setItem(SESSION_SUFFIX_KEY, fromReferrer)
-    } catch {
-      // storage unavailable - the suffix still applies for this render
+const referrerSuffix = (src) => {
+  // 1. Explicit &src=TAI/ATP param wins - deterministic attribution for
+  //    ad networks and in-app browsers that strip the referrer.
+  if (src) {
+    const explicit = REFERRER_SUFFIXES.find((r) => r.suffix === `-${src}`)?.suffix
+    if (explicit) {
+      persistSuffix(explicit)
+      return explicit
     }
+  }
+
+  // 2. The referring host, matched without its port (hostname).
+  let hostname = ''
+  try {
+    hostname = new URL(document.referrer).hostname.toLowerCase()
+  } catch {
+    hostname = ''
+  }
+  const fromReferrer = hostname
+    ? REFERRER_SUFFIXES.find((r) => r.hosts.includes(hostname))?.suffix
+    : undefined
+  if (fromReferrer) {
+    // Remember the partner code for the whole tab session, so every
+    // keyword page and form in the visit keeps the attribution even if
+    // a later navigation drops the referrer.
+    persistSuffix(fromReferrer)
     return fromReferrer
   }
+
+  // 3. Previously detected partner code for this tab session, else -LP.
   try {
     return sessionStorage.getItem(SESSION_SUFFIX_KEY) || '-LP'
   } catch {
@@ -87,6 +104,7 @@ export default function App() {
   const [searchParams] = useSearchParams()
   const f = searchParams.get('f')?.trim() || ''
   const subid = searchParams.get('subid')?.trim() || ''
+  const src = searchParams.get('src')?.trim().toUpperCase() || ''
   // Canonical keyword: hyphens in the URL (never %20), spaces on the page.
   const keyword = f.replaceAll(' ', '-')
   const brand = keyword ? displayName(keyword) : SITE_NAME
@@ -109,7 +127,7 @@ export default function App() {
   // without a keyword use the default offer.
   const campaign = {
     brand,
-    offerName: keyword ? `${keyword}${referrerSuffix()}` : DEFAULT_OFFER_NAME,
+    offerName: keyword ? `${keyword}${referrerSuffix(src)}` : DEFAULT_OFFER_NAME,
     subid,
   }
 
