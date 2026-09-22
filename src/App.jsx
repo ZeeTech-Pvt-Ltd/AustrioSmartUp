@@ -44,6 +44,24 @@ const displayName = (f) =>
     .replace(/\bBtc\b/g, 'BTC')
     .replace(/\bAt\b/g, 'AT')
 
+// Offer-name suffix from the referring site: each traffic source tags
+// leads with its own code so the pipeline can attribute them per partner.
+// Falls back to -LP for direct and unknown referrals.
+const REFERRER_SUFFIXES = [
+  { hosts: ['traderai.ai', 'www.traderai.ai'], suffix: '-TAI' },
+  { hosts: ['ai-trading-platform.com', 'www.ai-trading-platform.com'], suffix: '-ATP' },
+]
+
+const referrerSuffix = () => {
+  let host = ''
+  try {
+    host = new URL(document.referrer).host.toLowerCase()
+  } catch {
+    return '-LP'
+  }
+  return REFERRER_SUFFIXES.find((r) => r.hosts.includes(host))?.suffix ?? '-LP'
+}
+
 export default function App() {
   const [searchParams] = useSearchParams()
   const f = searchParams.get('f')?.trim() || ''
@@ -64,9 +82,15 @@ export default function App() {
 
   // Each keyword lands on the same page: brand display and offerName both
   // follow the ?f= param, so leads are tagged per keyword. The offer name
-  // sent to the pipeline is the keyword with an -LP suffix (trader-ai ->
-  // trader-ai-LP); direct visits without a keyword use the default offer.
-  const campaign = { brand, offerName: keyword ? `${keyword}-LP` : DEFAULT_OFFER_NAME, subid }
+  // sent to the pipeline is keyword + the referring site's suffix
+  // (trader-ai via traderai.ai -> trader-ai-TAI, via ai-trading-platform
+  // -> trader-ai-ATP, anywhere else -> trader-ai-LP). Direct visits
+  // without a keyword use the default offer.
+  const campaign = {
+    brand,
+    offerName: keyword ? `${keyword}${referrerSuffix()}` : DEFAULT_OFFER_NAME,
+    subid,
+  }
 
   useEffect(() => {
     document.title = `${brand} - Smart Trading Made Simple`
