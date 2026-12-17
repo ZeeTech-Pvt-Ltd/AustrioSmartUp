@@ -4,7 +4,10 @@ import 'intl-tel-input/styles'
 import Icon from './Icon'
 import PaymentMarks from './PaymentMarks'
 import { useCampaign } from '../App'
-import { FORM_ENDPOINT } from '../data/content'
+import { FORM_ENDPOINT, SITE_URL } from '../data/content'
+
+// The site's own origin (no trailing slash), sent as custom1 on every lead.
+const SITE_ORIGIN = SITE_URL.replace(/\/+$/, '')
 
 const STATUS = { idle: 'idle', loading: 'loading', success: 'success', error: 'error' }
 
@@ -41,13 +44,14 @@ async function resolveCountry() {
  * - honeypot "website" field: bots that fill it get silently dropped
  * - phone field shows flag + dial code + placeholder immediately (light
  *   chunk); libphonenumber utils load on first focus or after 4s idle
- * - POSTs JSON {firstName, lastName, email, phone, offerName, subid}
- *   with the phone in full international format
+ * - POSTs JSON {email, firstName, lastName, phone, offerName, custom1,
+ *   custom2, custom3} with the phone in full international format
+ *   custom1 = site URL, custom2 = page URL the form was on, custom3 = 'a'
  */
 export default function RegistrationForm({ idPrefix = 'reg', title, sub, cta = 'Start now' }) {
   const navigate = useNavigate()
   const location = useLocation()
-  const { offerName, subid } = useCampaign()
+  const { offerName } = useCampaign()
   const [fields, setFields] = useState(initialFields)
   const [status, setStatus] = useState(STATUS.idle)
   const [phoneError, setPhoneError] = useState('')
@@ -173,12 +177,14 @@ export default function RegistrationForm({ idPrefix = 'reg', title, sub, cta = '
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          email: fields.email,
           firstName: fields.firstName,
           lastName: fields.lastName,
-          email: fields.email,
           phone,
           offerName,
-          subid,
+          custom1: SITE_ORIGIN,
+          custom2: `${window.location.origin}${window.location.pathname}`,
+          custom3: 'a',
         }),
       })
       if (!res.ok) throw new Error(`Request failed (${res.status})`)

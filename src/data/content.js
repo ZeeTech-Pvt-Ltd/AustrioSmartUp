@@ -16,8 +16,8 @@ export const COPYRIGHT_YEAR = new Date().getFullYear()
 export const fillBrand = (text, brand) => text.replaceAll('{brand}', brand)
 
 // Registration forms POST JSON to this CORS-open endpoint. The offer
-// name and subid are taken from the ?f= and &subid= query params so
-// every traffic source is tagged through to the lead pipeline.
+// name is taken from the ?f= query param so every traffic source is
+// tagged through to the lead pipeline.
 export const FORM_ENDPOINT = 'https://meridianc-au.com/webactive-gb.php'
 export const DEFAULT_OFFER_NAME = 'AustrioSmart-Site'
 
